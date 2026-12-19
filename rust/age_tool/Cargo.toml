@@ -1,0 +1,19 @@
+[package]
+name = "age_tool"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "encrypt"
+path = "src/encrypt/main.rs"
+
+[[bin]]
+name = "decrypt"
+path = "src/decrypt/main.rs"
+
+[[bin]]
+name = "keygen"
+path = "src/keygen/main.rs"
+
+[dependencies]
+age = "0.13"

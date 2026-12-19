@@ -2,8 +2,11 @@
 resolver = "2"
 #see resolver at https://doc.rust-lang.org/cargo/reference/resolver.html
 
-members = ["hello","minigrep",
+members = [
+    "hello",
+    "minigrep",
     "my_rust_lab",
     "sujoe_lib",
-    "zcp"
+    "zcp",
+    "age_tool"
 ]
