@@ -4,12 +4,8 @@ version = "0.1.0"
 edition = "2021"
 
 [[bin]]
-name = "encrypt"
-path = "src/encrypt/main.rs"
-
-[[bin]]
-name = "decrypt"
-path = "src/decrypt/main.rs"
+name = "age_tool"
+path = "src/age/main.rs"
 
 [[bin]]
 name = "keygen"
