@@ -21,3 +21,7 @@ cutoff/*.txt
 /**/.DS_Store
 /**/bak
 /**/.vscode
+
+asm
+
+/**/Cargo.lock

@@ -68,7 +68,14 @@ pub fn print_bytes(_stream: &TcpStream, data: [u8; BUFFER_SIZE], size: usize) ->
 
 pub fn get_ip_port() -> (Ipv4Addr, u16) {
     let args: Vec<String> = env::args().collect();
-    println!("args is {}, {}, {}", args[0], args[1], args[2]);
+    if args.len() != 3 {
+        println!("Usage: server <ip> <port>");
+        std::process::exit(1);
+    }
+    for arg in &args {
+        println!("arg is {}", arg);
+    }
+    //println!("args is {}, {}, {}", args[0], args[1], args[2]);
     let ip: Ipv4Addr = to_ip(&args[1]);
     let port = to_number(&args[2]);
     println!("Hello from Server: {:?}:{:?}", ip, port);

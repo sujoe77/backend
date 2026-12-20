@@ -1,17 +1,20 @@
+use std::env;
+use std::fs;
 use std::fs::File;
 use std::io::{self};
 use std::iter;
-use std::fs;
 use std::str::FromStr;
-use std::env;
 
 pub fn encrypt_file(
     input_path: &str,
     output_path: &str,
     recipient: &age::pq::Recipient,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    print!("Encrypting {} to {} using recipient: {}\n", input_path, output_path, "*");
-    
+    print!(
+        "Encrypting {} to {} using recipient: {}\n",
+        input_path, output_path, "*"
+    );
+
     let mut input = File::open(input_path)?;
     let output = File::create(output_path)?;
 
@@ -30,7 +33,10 @@ pub fn decrypt_file(
     decrypted_path: &str,
     identity: &age::pq::Identity,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    print!("Decrypting {} to {} using identity: {}\n", encrypted_path, decrypted_path, "*");
+    print!(
+        "Decrypting {} to {} using identity: {}\n",
+        encrypted_path, decrypted_path, "*"
+    );
 
     let input = File::open(encrypted_path)?;
     let mut output = File::create(decrypted_path)?;
@@ -80,7 +86,10 @@ pub fn get_files(folder: &str, action: &str) -> io::Result<Vec<String>> {
         let path = entry?.path();
 
         // Skip subdirectories and check extension (e.g., ".txt" or ".age")
-        if path.is_file() && (path.to_string_lossy().ends_with(".unsafe") && action == "e" || path.to_string_lossy().ends_with(".age") && action == "d") {
+        if path.is_file()
+            && (path.to_string_lossy().ends_with(".unsafe") && action == "e"
+                || path.to_string_lossy().ends_with(".age") && action == "d")
+        {
             println!("Found file: {}", path.display());
             files.push(path.to_string_lossy().to_string());
         }
