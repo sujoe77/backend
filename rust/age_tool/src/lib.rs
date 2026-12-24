@@ -1,24 +1,32 @@
-use std::env;
+pub mod entity;
+pub mod io_utils;
+
+use crate::entity::Keys;
+use crate::io_utils::{get_decrypted_file_name, get_encrypted_file_name};
+use age::pq::{Identity, Recipient};
+use age::{Decryptor, Encryptor};
 use std::fs;
 use std::fs::File;
+use std::io::Read;
+use std::io::Write;
 use std::io::{self};
 use std::iter;
 use std::str::FromStr;
+use std::sync::Arc;
+use std::thread;
 
-pub fn encrypt_file(
-    input_path: &str,
-    output_path: &str,
-    recipient: &age::pq::Recipient,
-) -> Result<(), Box<dyn std::error::Error>> {
+pub fn encrypt_file(input_path: &str, keys: &Keys) -> Result<(), Box<dyn std::error::Error>> {
+    let output_path = get_encrypted_file_name(input_path);
     print!(
         "Encrypting {} to {} using recipient: {}\n",
         input_path, output_path, "*"
     );
 
     let mut input = File::open(input_path)?;
-    let output = File::create(output_path)?;
+    let output = File::create(output_path.as_str())?;
+    let recipient = keys.recipient.as_ref().ok_or("Recipient key not found")?;
 
-    let encryptor = age::Encryptor::with_recipients(iter::once(recipient as &dyn age::Recipient))
+    let encryptor = Encryptor::with_recipients(iter::once(recipient as &dyn age::Recipient))
         .expect("at least one recipient provided");
 
     let mut writer = encryptor.wrap_output(output)?;
@@ -28,11 +36,8 @@ pub fn encrypt_file(
     Ok(())
 }
 
-pub fn decrypt_file(
-    encrypted_path: &str,
-    decrypted_path: &str,
-    identity: &age::pq::Identity,
-) -> Result<(), Box<dyn std::error::Error>> {
+pub fn decrypt_file(encrypted_path: &str, keys: &Keys) -> Result<(), Box<dyn std::error::Error>> {
+    let decrypted_path = get_decrypted_file_name(encrypted_path);
     print!(
         "Decrypting {} to {} using identity: {}\n",
         encrypted_path, decrypted_path, "*"
@@ -40,15 +45,43 @@ pub fn decrypt_file(
 
     let input = File::open(encrypted_path)?;
     let mut output = File::create(decrypted_path)?;
+    let identity = keys.identity.as_ref().ok_or("Identity key not found")?;
 
-    let decryptor = age::Decryptor::new(input)?;
+    let decryptor = Decryptor::new(input)?;
     let mut reader = decryptor.decrypt(iter::once(identity as &dyn age::Identity))?;
 
     io::copy(&mut reader, &mut output)?;
     Ok(())
 }
 
-pub fn load_recipient(path: &str) -> Result<age::pq::Recipient, Box<dyn std::error::Error>> {
+fn encrypt_bytes(
+    plaintext: &[u8],
+    recipient: &Recipient,
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let encryptor = Encryptor::with_recipients(iter::once(recipient as &dyn age::Recipient))?;
+
+    let mut encrypted = vec![];
+    let mut writer = encryptor.wrap_output(&mut encrypted)?;
+    writer.write_all(plaintext)?;
+    writer.finish()?; // Required: flushes and authenticates the final chunk
+
+    Ok(encrypted)
+}
+
+fn decrypt_bytes(
+    ciphertext: &[u8],
+    identity: &Identity,
+) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let decryptor = Decryptor::new(ciphertext)?;
+
+    let mut decrypted = vec![];
+    let mut reader = decryptor.decrypt(iter::once(identity as &dyn age::Identity))?;
+    reader.read_to_end(&mut decrypted)?;
+
+    Ok(decrypted)
+}
+
+pub async fn load_recipient(path: &str) -> Result<age::pq::Recipient, Box<dyn std::error::Error>> {
     let key_str = fs::read_to_string(path)?;
     // Parse "age1..." into a Recipient
     let recipient = age::pq::Recipient::from_str(key_str.trim())
@@ -56,7 +89,7 @@ pub fn load_recipient(path: &str) -> Result<age::pq::Recipient, Box<dyn std::err
     Ok(recipient)
 }
 
-pub fn load_identity(path: &str) -> Result<age::pq::Identity, Box<dyn std::error::Error>> {
+pub async fn load_identity(path: &str) -> Result<age::pq::Identity, Box<dyn std::error::Error>> {
     let key_str = fs::read_to_string(path)?;
     // Parse "AGE-SECRET-KEY-1..." into an Identity
     let identity = age::pq::Identity::from_str(key_str.trim())
@@ -64,36 +97,41 @@ pub fn load_identity(path: &str) -> Result<age::pq::Identity, Box<dyn std::error
     Ok(identity)
 }
 
-pub fn get_args() -> (String, String, String) {
-    let args: Vec<String> = env::args().collect();
-
-    if args.len() < 4 {
-        eprintln!("Usage: {} <e|d> <key_path> <file_path>", args[0]);
-        std::process::exit(1);
+pub fn process_files<F>(
+    files: Vec<String>,
+    keys: Keys,
+    f: F,
+) -> Result<(), Box<dyn std::error::Error>>
+where
+    F: Fn(&str, &Keys) -> Result<(), Box<dyn std::error::Error>> + Send + Sync + 'static,
+{
+    let mut handles: Vec<std::thread::JoinHandle<()>> = Vec::new();
+    let f = Arc::new(f);
+    for file in files {
+        let f = Arc::clone(&f);
+        let ks = keys.clone();
+        handles.push(thread::spawn(move || {
+            println!("Processing file: {}", file);
+            f(&file, &ks).unwrap();
+        }));
     }
-
-    let action = &args[1];
-    let key_path = &args[2];
-    let file_path = &args[3];
-
-    println!("Running '{action} with key in '{key_path} ' on ' {file_path}'");
-    (action.clone(), key_path.clone(), file_path.clone())
+    for handle in handles {
+        handle.join().unwrap();
+    }
+    Ok(())
 }
 
-pub fn get_files(folder: &str, action: &str) -> io::Result<Vec<String>> {
-    let mut files: Vec<String> = Vec::new();
-    for entry in fs::read_dir(folder)? {
-        let path = entry?.path();
+pub async fn load_keys(path: &str) -> Result<Keys, Box<dyn std::error::Error>> {
+    let recipient = load_recipient(format!("{}/{}", path, "recipient.key").as_str()).await;
+    let identity = load_identity(format!("{}/{}", path, "identity.key").as_str()).await;
 
-        // Skip subdirectories and check extension (e.g., ".txt" or ".age")
-        if path.is_file()
-            && (path.to_string_lossy().ends_with(".unsafe") && action == "e"
-                || path.to_string_lossy().ends_with(".age") && action == "d")
-        {
-            println!("Found file: {}", path.display());
-            files.push(path.to_string_lossy().to_string());
-        }
-    }
-
-    Ok(files)
+    /*println!("Public key (Recipient): {}", recipient);
+    println!(
+        "Private key (Identity): {}",
+        identity.to_string().expose_secret()
+    );*/
+    Ok(Keys {
+        identity: Some(identity.unwrap()),
+        recipient: Some(recipient.unwrap()),
+    })
 }
