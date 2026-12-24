@@ -13,3 +13,4 @@ path = "src/keygen/main.rs"
 
 [dependencies]
 age = "0.13"
+futures = "0.3.34"
