@@ -5,7 +5,7 @@ use futures::executor::block_on;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (action, key_path, file_path) = get_args();
 
-    let keys = block_on(load_keys(key_path.as_str())).unwrap();
+    let keys = block_on(load_keys(key_path.as_str()))?;
 
     let files = get_files(&file_path, &action)?;
 
