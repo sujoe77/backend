@@ -3,7 +3,6 @@ pub mod io_utils;
 
 use crate::entity::Keys;
 use crate::io_utils::{get_decrypted_file_name, get_encrypted_file_name};
-use age::pq::{Identity, Recipient};
 use age::{Decryptor, Encryptor};
 use std::fs;
 use std::fs::File;
@@ -56,8 +55,9 @@ pub fn decrypt_file(encrypted_path: &str, keys: &Keys) -> Result<(), Box<dyn std
 
 pub fn encrypt_bytes(
     plaintext: &[u8],
-    recipient: &Recipient,
+    keys: &Keys
 ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let recipient = keys.recipient.as_ref().ok_or("Recipient key not found")?;
     let encryptor = Encryptor::with_recipients(iter::once(recipient as &dyn age::Recipient))?;
 
     let mut encrypted = vec![];
@@ -70,8 +70,9 @@ pub fn encrypt_bytes(
 
 pub fn decrypt_bytes(
     ciphertext: &[u8],
-    identity: &Identity,
+    keys: &Keys,
 ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let identity = keys.identity.as_ref().ok_or("Identity key not found")?;
     let decryptor = Decryptor::new(ciphertext)?;
 
     let mut decrypted = vec![];

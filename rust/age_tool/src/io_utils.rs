@@ -9,7 +9,7 @@ pub async fn read_file(path: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>
 }
 
 pub async fn write_file(path: &str, data: &[u8]) -> io::Result<()> {
-    fs::write(path, data)?; // Also accepts data directly or a &[u8] slice
+    fs::write(path, data)?;
     Ok(())
 }
 
