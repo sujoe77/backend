@@ -54,7 +54,7 @@ pub fn decrypt_file(encrypted_path: &str, keys: &Keys) -> Result<(), Box<dyn std
     Ok(())
 }
 
-fn encrypt_bytes(
+pub fn encrypt_bytes(
     plaintext: &[u8],
     recipient: &Recipient,
 ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
@@ -68,7 +68,7 @@ fn encrypt_bytes(
     Ok(encrypted)
 }
 
-fn decrypt_bytes(
+pub fn decrypt_bytes(
     ciphertext: &[u8],
     identity: &Identity,
 ) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
@@ -131,7 +131,7 @@ pub async fn load_keys(path: &str) -> Result<Keys, Box<dyn std::error::Error>> {
         identity.to_string().expose_secret()
     );*/
     Ok(Keys {
-        identity: Some(identity.unwrap()),
-        recipient: Some(recipient.unwrap()),
+        identity: Some(identity?),
+        recipient: Some(recipient?),
     })
 }

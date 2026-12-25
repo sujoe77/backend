@@ -54,5 +54,5 @@ pub fn get_args() -> (String, String, String) {
     let file_path = &args[3];
 
     println!("Running '{action} with key in '{key_path} ' on ' {file_path}'");
-    (action.clone(), key_path.clone(), file_path.clone())
+    (action.to_string(), key_path.to_string(), file_path.to_string())
 }
