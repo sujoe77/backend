@@ -4,6 +4,7 @@ pub mod io_utils;
 use crate::entity::Keys;
 use crate::io_utils::{get_decrypted_file_name, get_encrypted_file_name};
 use age::{Decryptor, Encryptor};
+use std::error::Error;
 use std::fs;
 use std::fs::File;
 use std::io::Read;
@@ -13,6 +14,7 @@ use std::iter;
 use std::str::FromStr;
 use std::sync::Arc;
 use std::thread;
+use std::time::Instant;
 
 pub fn encrypt_file(input_path: &str, keys: &Keys) -> Result<(), Box<dyn std::error::Error>> {
     let output_path = get_encrypted_file_name(input_path);
@@ -53,10 +55,7 @@ pub fn decrypt_file(encrypted_path: &str, keys: &Keys) -> Result<(), Box<dyn std
     Ok(())
 }
 
-pub fn encrypt_bytes(
-    plaintext: &[u8],
-    keys: &Keys
-) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+pub fn encrypt_bytes(plaintext: &[u8], keys: &Keys) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let recipient = keys.recipient.as_ref().ok_or("Recipient key not found")?;
     let encryptor = Encryptor::with_recipients(iter::once(recipient as &dyn age::Recipient))?;
 
@@ -112,8 +111,10 @@ where
         let f = Arc::clone(&f);
         let ks = keys.clone();
         handles.push(thread::spawn(move || {
-            println!("Processing file: {}", file);
+            let start = Instant::now();
             f(&file, &ks).unwrap();
+            let elapsed_ns: u128 = start.elapsed().as_nanos();
+            println!("Processing file: {file} took {elapsed_ns} ns");
         }));
     }
     for handle in handles {
@@ -135,4 +136,20 @@ pub async fn load_keys(path: &str) -> Result<Keys, Box<dyn std::error::Error>> {
         identity: Some(identity?),
         recipient: Some(recipient?),
     })
+}
+
+pub fn get_func(
+    action: &str,
+) -> fn(&str, &crate::entity::Keys) -> Result<(), Box<dyn Error + 'static>> {
+    match action {
+        "e" => encrypt_file,
+        "d" => decrypt_file,
+        _ => {
+            eprintln!(
+                "Invalid action: {}. Use 'e' for encrypt or 'd' for decrypt.",
+                action
+            );
+            std::process::exit(1);
+        }
+    }
 }
