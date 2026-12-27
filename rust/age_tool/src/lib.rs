@@ -4,6 +4,7 @@ pub mod io_utils;
 use crate::entity::Keys;
 use crate::io_utils::{get_decrypted_file_name, get_encrypted_file_name};
 use age::{Decryptor, Encryptor};
+use std::collections::HashMap;
 use std::error::Error;
 use std::fs;
 use std::fs::File;
@@ -12,9 +13,18 @@ use std::io::Write;
 use std::io::{self};
 use std::iter;
 use std::str::FromStr;
-use std::sync::Arc;
+use std::sync::LazyLock;
 use std::thread;
 use std::time::Instant;
+
+type ActionFn = fn(&str, &Keys) -> Result<(), Box<dyn std::error::Error>>;
+
+static FUNCTIONS: LazyLock<HashMap<&'static str, ActionFn>> = LazyLock::new(|| {
+    HashMap::from([
+        ("e", encrypt_file as ActionFn),
+        ("d", decrypt_file as ActionFn),
+    ])
+});
 
 pub fn encrypt_file(input_path: &str, keys: &Keys) -> Result<(), Box<dyn std::error::Error>> {
     let output_path = get_encrypted_file_name(input_path);
@@ -103,23 +113,20 @@ pub fn process_files<F>(
     f: F,
 ) -> Result<(), Box<dyn std::error::Error>>
 where
-    F: Fn(&str, &Keys) -> Result<(), Box<dyn std::error::Error>> + Send + Sync + 'static,
+    F: Fn(&str, &Keys) -> Result<(), Box<dyn std::error::Error>> + Sync,
 {
-    let mut handles: Vec<std::thread::JoinHandle<()>> = Vec::new();
-    let f = Arc::new(f);
-    for file in files {
-        let f = Arc::clone(&f);
-        let ks = keys.clone();
-        handles.push(thread::spawn(move || {
-            let start = Instant::now();
-            f(&file, &ks).unwrap();
-            let elapsed_ns: u128 = start.elapsed().as_nanos();
-            println!("Processing file: {file} took {elapsed_ns} ns");
-        }));
-    }
-    for handle in handles {
-        handle.join().unwrap();
-    }
+    let f = &f;
+    let keys = &keys;
+    thread::scope(|scope| {
+        for file in files {
+            scope.spawn(move || {
+                let start = Instant::now();
+                f(&file, keys).unwrap();
+                let elapsed_ns: u128 = start.elapsed().as_nanos();
+                println!("Processing file: {file} took {elapsed_ns} ns");
+            });
+        }
+    });
     Ok(())
 }
 
@@ -141,15 +148,13 @@ pub async fn load_keys(path: &str) -> Result<Keys, Box<dyn std::error::Error>> {
 pub fn get_func(
     action: &str,
 ) -> fn(&str, &crate::entity::Keys) -> Result<(), Box<dyn Error + 'static>> {
-    match action {
-        "e" => encrypt_file,
-        "d" => decrypt_file,
-        _ => {
-            eprintln!(
-                "Invalid action: {}. Use 'e' for encrypt or 'd' for decrypt.",
-                action
-            );
-            std::process::exit(1);
-        }
+    let f = FUNCTIONS.get(action);
+    if f.is_none() {
+        eprintln!(
+            "Invalid action: {}. Use 'e' for encrypt or 'd' for decrypt.",
+            action
+        );
+        std::process::exit(1);
     }
+    f.unwrap().clone()
 }

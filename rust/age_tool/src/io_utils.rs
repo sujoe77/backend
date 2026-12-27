@@ -4,12 +4,13 @@ use std::io;
 
 pub async fn read_file(path: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let bytes: Vec<u8> = fs::read(path)?;
-    println!("Read {} bytes", bytes.len());
+    println!("Read {} bytes from file: {}", bytes.len(), path);
     Ok(bytes)
 }
 
 pub async fn write_file(path: &str, data: &[u8]) -> io::Result<()> {
     fs::write(path, data)?;
+    println!("Wrote {} bytes to file: {}", data.len(), path);
     Ok(())
 }
 
