@@ -1,3 +1,4 @@
+use age_tool::io_utils::{get_decrypted_file_name, get_encrypted_file_name};
 use futures::executor::block_on;
 
 #[allow(dead_code)]
@@ -25,4 +26,22 @@ fn test_write_file() {
 
     // Clean up the test file
     std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn test_get_encrypted_file_name(){
+    let file_name = "a.txt.unsafe";
+    let actual = get_encrypted_file_name(file_name);
+    assert_eq!(true, actual.starts_with("a"));
+    assert_eq!(true, actual.ends_with(".txt.age"));
+    assert_eq!(24, actual.len())
+}
+
+#[test]
+fn test_get_decrypted_file_name(){
+    let file_name = "a.txt.age";
+    let actual = get_decrypted_file_name(file_name);
+    assert_eq!(true, actual.starts_with("a.txt"));
+    assert_eq!(true, actual.ends_with(".age"));
+    assert_eq!(24, actual.len())
 }
